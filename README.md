@@ -31,9 +31,9 @@
     <img src="https://visitor-badge.laobi.icu/badge?page_id=Shuyun-Wang.MatAnyone-E&left_text=Visitors&left_color=%23555555&right_color=%233977dd">
 </h4>
 
-<img width="100%" src="assets/teaser.webp" alt="4K speed race: MatAnyone 2 at 2.3 FPS vs MatAnyone-E at 28.6 FPS on one H200">
+<img width="100%" src="assets/teaser.webp" alt="4K speed race: MatAnyone 2 at 2.4 FPS vs MatAnyone-E(C.) at 33.9 FPS on one H200">
 
-<strong>MatAnyone-E mattes native 4K video at 28.6 FPS on a single H200 (with torch.compile), 12× faster than MatAnyone 2, using 3.1 GB of GPU memory, while keeping fine details such as hair strands.</strong>
+<strong>MatAnyone-E achieves a 6.1× speedup and a 13.1× reduction in peak GPU memory usage over MatAnyone 2 at 4K. It can matte native 4K video at 33.9 FPS on a single H200 (with torch.compile) using only 3.2 GB of GPU memory, while preserving fine details such as hair strands.</strong>
 
 :movie_camera: More results on the <a href="https://shuyun-wang.github.io/projects/MatAnyone-E/" target="_blank">project page</a>.
 
@@ -41,51 +41,118 @@
 </div>
 
 ## 📮 Update
-- [2026.10] Project page and repository online.
+- [2026.12] Released inference code and checkpoints.
+- [2026.10] Launched the project page and repository.
 
 ## 🏄🏻‍♀️ TODO
 - [x] Paper on arXiv
-- [ ] Inference code and checkpoints
+- [x] Inference code and checkpoints
 - [ ] Hugging Face demo
 - [ ] ComfyUI custom node
 
 ## 🔎 Overview
 ![overview](assets/overview.jpg)
 
-MatAnyone-E keeps the architecture of MatAnyone 2 and replaces the two parts whose cost grows fastest with resolution:
-- **Sparse Memory Propagation.** A low-resolution pass picks the uncertain query locations (*query pruning*) and the memory most relevant to them (*memory pruning*); high-resolution matching runs only on those pairs.
-- **Lightweight decoder.** Designed from stage-wise latency profiling and trained by feature distillation from the original decoder.
+MatAnyone-E builds upon MatAnyone 2 and improves efficiency through two key designs:
+- **Sparse Memory Propagation.** A low-resolution matching pass identifies uncertain query locations (*query pruning*) and their relevant memory locations (*memory pruning*). High-resolution matching is then performed only between the selected queries and retained memory locations.
+- **Lightweight decoder.** Designed based on stage-wise latency profiling and trained through feature distillation from the original decoder.
+
+## 🔧 Installation
+
+### Conda
+1. Clone Repo
+```bash
+git clone https://github.com/Shuyun-Wang/MatAnyone-E
+cd MatAnyone-E
+```
+2. Create Conda Environment and Install Dependencies
+```bash
+# create new conda env
+conda create -n matanyone_e python=3.10 -y
+conda activate matanyone_e
+# install python dependencies
+pip install -e .
+```
+
+### uv
+You may also install via [uv](https://docs.astral.sh/uv/).
+```bash
+# create a new project and add matanyone_e
+uv init my-matting-project && cd my-matting-project
+uv add matanyone_e@git+https://github.com/Shuyun-Wang/MatAnyone-E.git
+```
+
+## 🔥 Inference
+
+### Download Model
+Download [matanyone_e.pth](https://github.com/Shuyun-Wang/MatAnyone-E/releases/download/v1.0.0/matanyone_e.pth) to the `pretrained_models` folder (it is also downloaded automatically on the first run):
+```
+pretrained_models
+   |- matanyone_e.pth
+```
+
+### Quick Test
+We provide some examples in the [`inputs`](./inputs) folder. **For each run, we take a video and its first-frame segmentation mask as input.** <u>The segmentation mask could be obtained from interactive segmentation models such as [SAM2 demo](https://huggingface.co/spaces/fffiloni/SAM2-Image-Predictor)</u>. For example, the directory structure can be arranged as:
+```
+inputs
+   |- video
+      |- test-sample1          # folder containing all frames
+      |- test-sample2.mp4      # .mp4, .mov, .avi
+   |- mask
+      |- test-sample1.png      # mask for target person(s)
+      |- test-sample2.png    
+```
+Run the following command to try it out:
+```shell
+# input format: video folder
+python inference_matanyone_e.py -i inputs/video/test-sample1 -m inputs/mask/test-sample1.png
+
+# input format: mp4
+python inference_matanyone_e.py -i inputs/video/test-sample2.mp4 -m inputs/mask/test-sample2.png
+```
+- The results will be saved in the `results` folder, including the foreground output video and the alpha output video.
+- If you want to save the results as per-frame images, you can set `--save_image`.
+- By default, inference runs with `torch.compile` (**Ours (C.)** in the table below). The initial frames may take longer due to compilation overhead. Add `--no_compile` (CLI: `--no-compile`) to run inference in eager mode.
+
+Or you may directly run via CLI command:
+```shell
+uv run matanyone_e -i inputs/video/test-sample2.mp4 -m inputs/mask/test-sample2.png
+```
+Run `matanyone_e --help` for a full list of options.
+
+## 📊 Evaluation
+Please refer to the [evaluation documentation](docs/EVAL.md).
+
 
 ## ⚡ Efficiency
-FPS and peak GPU memory on one NVIDIA A800-SXM4-80GB (fp16); (C.) = with `torch.compile`.
+Inference speed (FPS) and peak GPU memory usage on a single NVIDIA H200 NVL GPU. (C.) denotes inference with `torch.compile`.
 
-| Resolution | MatAnyone 2 | **Ours** | **Ours (C.)** | MatAnyone 2 memory | **Ours** memory | **Ours (C.)** memory |
+| Resolution | MatAnyone 2 (FPS) | **Ours (FPS)** | **Ours (C.) (FPS)** | MatAnyone 2 (GB) | **Ours (GB)** | **Ours (C.) (GB)** |
 |:--|--:|--:|--:|--:|--:|--:|
-| 1024×1024 | 29.5 | 41.3 | 47.3 | 1.60 GB | 0.92 GB | 0.61 GB |
-| 1920×1080 | 13.6 | 26.6 | 37.6 | 5.47 GB | 1.66 GB | 1.07 GB |
-| 2560×1440 | 5.6 | 16.5 | 25.1 | 16.20 GB | 3.04 GB | 2.02 GB |
-| 3840×2160 | ~1.1 | 8.1 | 13.6 | ~79.69 GB | 6.08 GB | 3.89 GB |
+| 1024×1024 | 51.9 | 69.9 | **131.2** | 1.60 | 0.90 | **0.52** |
+| 1920×1080 | 23.3 | 45.8 | **97.2** | 5.50 | 1.65 | **1.09** |
+| 2560×1440 | 10.1 | 29.4 | **62.2** | 16.20 | 2.78 | **1.74** |
+| 3840×2160 | 2.4 | 14.5 | **33.9** | 79.69 | 6.07 | **3.18** |
 
-~ extrapolated (a full memory bank does not fit in 80 GB). On one H200 with `torch.compile`: 73.07 FPS at 1080p, 28.62 FPS at 4K.
+With `torch.compile`, MatAnyone-E achieves **97.2 FPS at 1080p** and **33.9 FPS at 4K** on a single H200 GPU.
 
 ## 📑 Citation
 If you find our repo useful for your research, please consider citing our paper:
 
 ```bibtex
-@article{wang2026matanyonee,
-  title   = {{MatAnyone-E}: Sparse Memory Propagation for Efficient High-Resolution Video Matting},
-  author  = {Shuyun Wang and Shangchen Zhou and Peiqing Yang and Yuekun Dai and Xin Yu and Chen Change Loy},
-  journal = {arXiv preprint arXiv:2610.35724},
-  year    = {2026}
+@article{wang2026matanyone,
+  title={{MatAnyone-E}: Sparse Memory Propagation for Efficient High-Resolution Video Matting},
+  author={Wang, Shuyun and Zhou, Shangchen and Yang, Peiqing and Dai, Yuekun and Yu, Xin and Loy, Chen Change},
+  journal={arXiv preprint arXiv:2610.35724},
+  year={2026}
 }
 ```
 
 ## 📝 License
-This project is licensed under <a rel="license" href="./LICENSE">NTU S-Lab License 1.0</a>. Redistribution and use should follow this license.
+This project is licensed under <a rel="license" href="./LICENSE.txt">NTU S-Lab License 1.0</a>. Redistribution and use should follow this license.
 
 ## 👏 Acknowledgement
-This project is built upon [MatAnyone 2](https://github.com/pq-yang/MatAnyone2) and [MatAnyone](https://github.com/pq-yang/MatAnyone). Thanks for their awesome works!
+This project is built upon [MatAnyone 2](https://github.com/pq-yang/MatAnyone2) and [MatAnyone](https://github.com/pq-yang/MatAnyone). Thanks for their excellent work!
 
 ## 📧 Contact
-
-If you have any questions, please feel free to reach us at `shuyun.wang@uq.edu.au`.
+If you have any questions, please feel free to contact us at `shuyun.wang@uq.edu.au`.
