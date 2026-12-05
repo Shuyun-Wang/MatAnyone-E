@@ -149,7 +149,7 @@ If you find our repo useful for your research, please consider citing our paper:
 ```
 
 ## 📝 License
-This project is licensed under <a rel="license" href="./LICENSE.txt">NTU S-Lab License 1.0</a>. Redistribution and use should follow this license.
+This project is licensed under <a rel="license" href="./LICENSE">NTU S-Lab License 1.0</a>. Redistribution and use should follow this license.
 
 ## 👏 Acknowledgement
 This project is built upon [MatAnyone 2](https://github.com/pq-yang/MatAnyone2) and [MatAnyone](https://github.com/pq-yang/MatAnyone). Thanks for their excellent work!
