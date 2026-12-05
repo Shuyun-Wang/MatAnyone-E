@@ -1,6 +1,7 @@
 import os
 import cv2
 import tqdm
+import time
 import imageio
 import numpy as np
 from PIL import Image
@@ -122,6 +123,8 @@ def main(input_path, mask_path, output_path, ckpt_path, n_warmup=10, r_erode=10,
     # inference start
     phas = []
     fgrs = []
+    step_ms = []
+    sync = torch.cuda.synchronize if device.type == 'cuda' else (lambda: None)
     for ti in tqdm.tqdm(range(length)):
         # load the image as RGB; normalization is done within the model
         image = vframes[ti]
@@ -136,7 +139,9 @@ def main(input_path, mask_path, output_path, ckpt_path, n_warmup=10, r_erode=10,
             if ti <= n_warmup:
                 output_prob = processor.step(image, first_frame_pred=True)  # reinit as the first frame for prediction
             else:
+                sync(); t0 = time.perf_counter()
                 output_prob = processor.step(image)
+                sync(); step_ms.append((time.perf_counter() - t0) * 1000)
 
         # convert output probabilities to alpha matte
         mask = processor.output_prob_to_mask(output_prob)
@@ -160,6 +165,10 @@ def main(input_path, mask_path, output_path, ckpt_path, n_warmup=10, r_erode=10,
 
     imageio.mimwrite(f'{output_path}/{video_name}_fgr.mp4', fgrs, fps=fps, quality=7)
     imageio.mimwrite(f'{output_path}/{video_name}_pha.mp4', phas, fps=fps, quality=7)
+  
+    if len(step_ms) > 50:
+        ms = float(np.median(step_ms[50:]))
+        print(f'model: {ms:.1f} ms/frame = {1000 / ms:.1f} FPS (median of {len(step_ms) - 50} frames)')
 
         
 if __name__ == '__main__':
