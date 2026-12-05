@@ -33,7 +33,7 @@
 
 <img width="100%" src="assets/teaser.webp" alt="4K speed race: MatAnyone 2 at 2.4 FPS vs MatAnyone-E(C.) at 33.9 FPS on one H200">
 
-<strong>MatAnyone-E achieves a 6.1× speedup and a 13.1× reduction in peak GPU memory usage over MatAnyone 2 at 4K. It can matte native 4K video at 33.9 FPS on a single H200 (with torch.compile) using only 3.2 GB of GPU memory, while preserving fine details such as hair strands.</strong>
+<strong>MatAnyone-E achieves a 6.1× speedup and a 13.1× reduction in peak GPU memory usage over MatAnyone 2 at 4K. It can matte native 4K video at 33.9 FPS on a single H200 (with torch.compile) using only 3.2 GB of GPU memory, while preserving fine details.</strong>
 
 :movie_camera: More results on the <a href="https://shuyun-wang.github.io/projects/MatAnyone-E/" target="_blank">project page</a>.
 
