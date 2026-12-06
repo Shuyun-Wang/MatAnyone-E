@@ -31,9 +31,9 @@
     <img src="https://visitor-badge.laobi.icu/badge?page_id=Shuyun-Wang.MatAnyone-E&left_text=Visitors&left_color=%23555555&right_color=%233977dd">
 </h4>
 
-<img width="100%" src="assets/teaser.webp" alt="4K speed race: MatAnyone 2 at 2.4 FPS vs MatAnyone-E(C.) at 33.9 FPS on one H200">
+<img width="100%" src="assets/teaser.webp" alt="4K speed race: MatAnyone 2 at 2.4 FPS vs MatAnyone-E at 33.9 FPS on one H200">
 
-<strong>MatAnyone-E achieves a 6.1× speedup and a 13.1× reduction in peak GPU memory usage over MatAnyone 2 at 4K. It can matte native 4K video at 33.9 FPS on a single H200 (with torch.compile) using only 3.2 GB of GPU memory, while preserving fine details.</strong>
+<strong>MatAnyone-E</strong> achieves a <strong>14.1×</strong> speedup and a <strong>25.1×</strong> reduction in peak GPU memory usage over MatAnyone 2 at 4K. It can matte <strong>native 4K</strong> video at <strong>33.9 FPS</strong> on a single H200 GPU using only <strong>3.2 GB</strong> of GPU memory, while preserving fine details.
 
 :movie_camera: More results on the <a href="https://shuyun-wang.github.io/projects/MatAnyone-E/" target="_blank">project page</a>.
 
@@ -85,14 +85,16 @@ uv add matanyone_e@git+https://github.com/Shuyun-Wang/MatAnyone-E.git
 ## 🔥 Inference
 
 ### Download Model
-Download [matanyone_e.pth](https://github.com/Shuyun-Wang/MatAnyone-E/releases/download/v1.0.0/matanyone_e.pth) to the `pretrained_models` folder (it is also downloaded automatically on the first run):
+Download [matanyone_e.pth](https://github.com/Shuyun-Wang/MatAnyone-E/releases/download/v1.0.0/matanyone_e.pth) to the `pretrained_models` folder (pretrained model can also be automatically downloaded during the first inference).
+
+The directory structure will be arranged as:
 ```
 pretrained_models
    |- matanyone_e.pth
 ```
 
 ### Quick Test
-We provide some examples in the [`inputs`](./inputs) folder. **For each run, we take a video and its first-frame segmentation mask as input.** <u>The segmentation mask could be obtained from interactive segmentation models such as [SAM2 demo](https://huggingface.co/spaces/fffiloni/SAM2-Image-Predictor)</u>. For example, the directory structure can be arranged as:
+We provide some examples in the [`inputs`](./inputs) folder. **For each run, we take a video and its first-frame segmentation mask as input.** The segmentation mask could be obtained from interactive segmentation models such as [SAM2 demo](https://huggingface.co/spaces/fffiloni/SAM2-Image-Predictor). For example, the directory structure can be arranged as:
 ```
 inputs
    |- video
@@ -112,7 +114,7 @@ python inference_matanyone_e.py -i inputs/video/test-sample2.mp4 -m inputs/mask/
 ```
 - The results will be saved in the `results` folder, including the foreground output video and the alpha output video.
 - If you want to save the results as per-frame images, you can set `--save_image`.
-- By default, inference runs with `torch.compile` (**Ours (C.)** in the table below). The initial frames may take longer due to compilation overhead. Add `--no_compile` (CLI: `--no-compile`) to run inference in eager mode.
+- Use `--max-size` to limit the shorter side of the input video. By default, no resolution limit is applied.
 
 Or you may directly run via CLI command:
 ```shell
@@ -121,20 +123,19 @@ uv run matanyone_e -i inputs/video/test-sample2.mp4 -m inputs/mask/test-sample2.
 Run `matanyone_e --help` for a full list of options.
 
 ## 📊 Evaluation
-Please refer to the [evaluation documentation](docs/EVAL.md).
-
+Please refer to the [evaluation documentation](docs/EVAL.md) for details.
 
 ## ⚡ Efficiency
-Inference speed (FPS) and peak GPU memory usage on a single NVIDIA H200 NVL GPU. (C.) denotes inference with `torch.compile`.
+Inference speed (FPS) and peak GPU memory usage on a single NVIDIA H200 NVL GPU.
 
-| Resolution | MatAnyone 2 (FPS) | **Ours (FPS)** | **Ours (C.) (FPS)** | MatAnyone 2 (GB) | **Ours (GB)** | **Ours (C.) (GB)** |
-|:--|--:|--:|--:|--:|--:|--:|
-| 1024×1024 | 51.9 | 69.9 | **131.2** | 1.60 | 0.90 | **0.52** |
-| 1920×1080 | 23.3 | 45.8 | **97.2** | 5.50 | 1.65 | **1.09** |
-| 2560×1440 | 10.1 | 29.4 | **62.2** | 16.20 | 2.78 | **1.74** |
-| 3840×2160 | 2.4 | 14.5 | **33.9** | 79.69 | 6.07 | **3.18** |
+| Resolution | MatAnyone 2 (FPS) | **MatAnyone-E (FPS)** | MatAnyone 2 (GB) | **MatAnyone-E (GB)** |
+|:--|--:|--:|--:|--:|
+| 1024×1024 | 51.9 | **131.2** | 1.60 | **0.52** |
+| 1920×1080 | 23.3 | **97.2** | 5.50 | **1.09** |
+| 2560×1440 | 10.1 | **62.2** | 16.20 | **1.74** |
+| 3840×2160 | 2.4 | **33.9** | 79.69 | **3.18** |
 
-With `torch.compile`, MatAnyone-E achieves **97.2 FPS at 1080p** and **33.9 FPS at 4K** on a single H200 GPU.
+MatAnyone-E achieves **97.2 FPS at 1080p** and **33.9 FPS at native 4K** on a single H200 GPU.
 
 ## 📑 Citation
 If you find our repo useful for your research, please consider citing our paper:
