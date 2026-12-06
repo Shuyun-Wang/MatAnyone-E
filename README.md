@@ -130,9 +130,9 @@ Inference speed (FPS) and peak GPU memory usage on a single NVIDIA H200 NVL GPU.
 
 | Resolution | MatAnyone 2 (FPS) | **MatAnyone-E (FPS)** | MatAnyone 2 (GB) | **MatAnyone-E (GB)** |
 |:--|--:|--:|--:|--:|
-| 1024×1024 | 51.9 | **131.2** | 1.60 | **0.52** |
+| 1024×1024 | 51.9 | **131.2** | 1.64 | **0.52** |
 | 1920×1080 | 23.3 | **97.2** | 5.50 | **1.09** |
-| 2560×1440 | 10.1 | **62.2** | 16.20 | **1.74** |
+| 2560×1440 | 10.1 | **62.2** | 16.23 | **1.74** |
 | 3840×2160 | 2.4 | **33.9** | 79.69 | **3.18** |
 
 MatAnyone-E achieves **97.2 FPS at 1080p** and **33.9 FPS at native 4K** on a single H200 GPU.
