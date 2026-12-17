@@ -6,6 +6,8 @@ import numpy as np
 import torch
 import torchvision
 import av
+from concurrent.futures import ThreadPoolExecutor
+
 
 IMAGE_EXTENSIONS = ('.jpg', '.jpeg', '.png', '.JPG', '.JPEG', '.PNG')
 VIDEO_EXTENSIONS = ('.mp4', '.mov', '.avi', '.MP4', '.MOV', '.AVI')
@@ -20,14 +22,13 @@ def read_frame_from_videos(frame_root):
         frames = torch.from_numpy(frames).permute(0, 3, 1, 2).contiguous()  # TCHW, RGB, uint8
     else:
         video_name = os.path.basename(frame_root)
-        frames = []
         fr_lst = sorted(os.listdir(frame_root))
-        for fr in fr_lst:
-            frame = cv2.imread(os.path.join(frame_root, fr))[...,[2,1,0]] # RGB, HWC
-            frames.append(frame)
-        fps = 24  # default
-        frames = torch.Tensor(np.array(frames)).permute(0, 3, 1, 2).contiguous() # TCHW
-    
+        with ThreadPoolExecutor(16) as ex:
+            frames = list(ex.map(lambda fr: cv2.imread(os.path.join(frame_root, fr))[...,[2,1,0]], fr_lst)) # RGB, HWC
+
+        fps = 24
+        frames = torch.from_numpy(np.array(frames)).permute(0, 3, 1, 2).contiguous()
+
     length = frames.shape[0]
 
     return frames, fps, length, video_name
