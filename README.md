@@ -41,6 +41,7 @@
 </div>
 
 ## 📮 Update
+- [2026.12] 🎉 MatAnyone-E is accepted by ICLR 2027. 
 - [2026.12] Launched the Hugging Face demo.
 - [2026.12] Released inference code and checkpoints.
 - [2026.10] Launched the project page and repository.
