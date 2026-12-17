@@ -3,8 +3,8 @@ import cv2
 import tqdm
 import argparse
 import numpy as np
-
 from PIL import Image
+from concurrent.futures import ThreadPoolExecutor
 
 import torch
 import torch.nn.functional as F
@@ -43,7 +43,7 @@ def main(input_path, mask_path, output_path, ckpt_path, n_warmup=10, r_erode=10,
     # load input frames
     vframes, fps, length, _ = read_frame_from_videos(input_path)
     repeated_frames = vframes[0].unsqueeze(0).repeat(n_warmup, 1, 1, 1) # repeat the first frame for warmup
-    vframes = torch.cat([repeated_frames, vframes], dim=0).float()
+    vframes = torch.cat([repeated_frames, vframes], dim=0)
     length += n_warmup  # update length
 
     # resize if needed
@@ -53,7 +53,7 @@ def main(input_path, mask_path, output_path, ckpt_path, n_warmup=10, r_erode=10,
         if min_side > max_size:
             new_h = int(h / min_side * max_size)
             new_w = int(w / min_side * max_size)
-            vframes = F.interpolate(vframes, size=(new_h, new_w), mode="area")
+            vframes = F.interpolate(vframes.float(), size=(new_h, new_w), mode="area")
         
     # set output paths
     os.makedirs(output_path, exist_ok=True)
@@ -86,12 +86,12 @@ def main(input_path, mask_path, output_path, ckpt_path, n_warmup=10, r_erode=10,
     # inference start
     phas = []
     fgrs = []
+    c255 = torch.tensor(255., device=device)  
+    bgr_t = torch.from_numpy(bgr).to(device) 
+    pool = ThreadPoolExecutor(8)
     for ti in tqdm.tqdm(range(length)):
         # load the image as RGB; normalization is done within the model
-        image = vframes[ti]
-
-        image_np = np.array(image.permute(1,2,0))       # for output visualize
-        image = (image / 255.).float().to(device)       # for network input
+        image = vframes[ti].to(device).float() / c255
 
         if ti == 0:
             output_prob = processor.step(image, mask, objects=objects)      # encode given mask
@@ -104,21 +104,20 @@ def main(input_path, mask_path, output_path, ckpt_path, n_warmup=10, r_erode=10,
 
         # convert output probabilities to alpha matte
         mask = processor.output_prob_to_mask(output_prob)
-
-        # visualize prediction
-        pha = mask.unsqueeze(2).cpu().numpy()
-        com_np = image_np / 255. * pha + bgr * (1 - pha)
         
         # DONOT save the warmup frame
         if ti > (n_warmup-1):
-            com_np = np.round(np.clip(com_np * 255.0, 0, 255)).astype(np.uint8)
-            pha = np.round(np.clip(pha * 255.0, 0, 255)).astype(np.uint8)
+            pha = mask.unsqueeze(2)
+            com = image.permute(1, 2, 0) * pha + bgr_t * (1 - pha)
+            com_np = torch.round(torch.clamp(com * 255.0, 0, 255)).to(torch.uint8).cpu().numpy()
+            pha = torch.round(torch.clamp(pha * 255.0, 0, 255)).to(torch.uint8).cpu().numpy()
             fgrs.append(com_np)
             phas.append(pha)
             if save_image:
-                cv2.imwrite(f'{output_path}/{video_name}/pha/{str(ti-n_warmup).zfill(4)}.png', pha)
-                cv2.imwrite(f'{output_path}/{video_name}/fgr/{str(ti-n_warmup).zfill(4)}.png', com_np[...,[2,1,0]])
-
+                pool.submit(cv2.imwrite, f'{output_path}/{video_name}/fgr/{str(ti-n_warmup).zfill(4)}.png', com_np[..., ::-1])  
+                pool.submit(cv2.imwrite, f'{output_path}/{video_name}/pha/{str(ti-n_warmup).zfill(4)}.png', pha)
+                
+    pool.shutdown()
     # [optional] save videos for better visualization
     # import imageio
     
