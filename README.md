@@ -147,7 +147,7 @@ If you find our repo useful for your research, please consider citing our paper:
   title={{MatAnyone-E}: Sparse Memory Propagation for Efficient High-Resolution Video Matting},
   author={Wang, Shuyun and Zhou, Shangchen and Yang, Peiqing and Dai, Yuekun and Yu, Xin and Loy, Chen Change},
   booktitle={International Conference on Learning Representations},
-  year={2026}
+  year={2027}
 }
 ```
 
