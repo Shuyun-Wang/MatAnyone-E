@@ -143,10 +143,10 @@ MatAnyone-E achieves **97.2 FPS at 1080p** and **33.9 FPS at native 4K** on a si
 If you find our repo useful for your research, please consider citing our paper:
 
 ```bibtex
-@article{wang2026matanyone,
+@inproceedings{wang2026matanyonee,
   title={{MatAnyone-E}: Sparse Memory Propagation for Efficient High-Resolution Video Matting},
   author={Wang, Shuyun and Zhou, Shangchen and Yang, Peiqing and Dai, Yuekun and Yu, Xin and Loy, Chen Change},
-  journal={arXiv preprint arXiv:2610.35724},
+  booktitle={International Conference on Learning Representations},
   year={2026}
 }
 ```
