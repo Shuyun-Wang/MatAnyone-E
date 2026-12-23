@@ -1,7 +1,7 @@
 import math
 import torch
 from typing import Optional, Union, Tuple
-
+from matanyone_e.utils.device import safe_autocast
 
 # @torch.jit.script
 def get_similarity(mk: torch.Tensor,
@@ -35,6 +35,19 @@ def get_similarity(mk: torch.Tensor,
         qk = qk * uncert_mask
         qe = qe * uncert_mask
 
+    if qe is not None and ms is not None:
+        mk, qk, qe = mk.float(), qk.float(), qe.float()
+        c = ms.float().transpose(1, 2) / math.sqrt(CK)  # B*1*N
+        m_side = torch.cat([-mk.pow(2) * c, 2 * mk * c, -c], dim=1)  # B*(2CK+1)*N
+        q_side = torch.cat([qe, qk * qe, (qe * qk.pow(2)).sum(1, keepdim=True)], dim=1)  # B*(2CK+1)*HW
+        precision = torch.get_float32_matmul_precision()
+        try:  
+            torch.set_float32_matmul_precision('highest')
+            with safe_autocast(enabled=False):
+                return (q_side.transpose(1, 2) @ m_side).transpose(1, 2)
+        finally:
+            torch.set_float32_matmul_precision(precision)
+
     if qe is not None:
         # See XMem's appendix for derivation
         mk = mk.transpose(1, 2)
@@ -64,22 +77,21 @@ def do_softmax(
     # normalize similarity with top-k softmax
     # similarity: B x N x [HW/P]
     # use inplace with care
+    similarity = similarity.transpose(1, 2)  # B*HW*N: softmax / top-k over N along the last dimension
     if top_k is not None:
-        values, indices = torch.topk(similarity, k=top_k, dim=1)
+        values, indices = torch.topk(similarity, k=top_k, dim=2)
 
         x_exp = values.exp_()
-        x_exp /= torch.sum(x_exp, dim=1, keepdim=True)
+        x_exp /= torch.sum(x_exp, dim=2, keepdim=True)
         if inplace:
-            similarity.zero_().scatter_(1, indices, x_exp)  # B*N*HW
+            similarity.zero_().scatter_(2, indices, x_exp)  # B*HW*N
             affinity = similarity
         else:
-            affinity = torch.zeros_like(similarity).scatter_(1, indices, x_exp)  # B*N*HW
+            affinity = torch.zeros_like(similarity).scatter_(2, indices, x_exp)  # B*HW*N
     else:
-        maxes = torch.max(similarity, dim=1, keepdim=True)[0]
-        x_exp = torch.exp(similarity - maxes)
-        x_exp_sum = torch.sum(x_exp, dim=1, keepdim=True)
-        affinity = x_exp / x_exp_sum
+        affinity = torch.softmax(similarity, dim=2)  # one pass instead of max, subtract, exp, sum, divide
         indices = None
+    affinity = affinity.transpose(1, 2)  # B*N*HW
 
     if return_usage:
         return affinity, affinity.sum(dim=2)

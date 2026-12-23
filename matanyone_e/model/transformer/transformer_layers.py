@@ -85,13 +85,15 @@ class CrossAttention(nn.Module):
         else:
             k = v = mem
         r = x
+        explicit = attn_mask is not None and q.is_cuda and not self.training
         x, weights = self.cross_attn(q,
                                      k,
                                      v,
                                      attn_mask=attn_mask,
-                                     need_weights=need_weights,
+                                     need_weights=need_weights or explicit,
                                      average_attn_weights=False)
-
+        if not need_weights:
+            weights = None
         if self.residual:
             return r + self.dropout(x), weights
         else:

@@ -201,6 +201,6 @@ class QueryTransformer(nn.Module):
 
         aux_mask = torch.cat([aux_foreground_mask, aux_background_mask], dim=1)
 
-        aux_mask[torch.where(aux_mask.sum(-1) == aux_mask.shape[-1])] = False
+        aux_mask = aux_mask.masked_fill(aux_mask.all(dim=-1, keepdim=True), False)
 
         return aux_mask

@@ -15,6 +15,7 @@ from matanyone_e.utils.download_util import load_file_from_url
 from matanyone_e.utils.inference_utils import gen_dilate, gen_erosion, read_frame_from_videos
 from matanyone_e.inference.inference_core import InferenceCore
 from matanyone_e.utils.get_default_model import get_matanyone_e_model
+from matanyone_e.utils.fuse_encoders import fuse_encoders
 from matanyone_e.utils.device import get_default_device, safe_autocast_decorator
 
 import warnings
@@ -65,6 +66,7 @@ def run_inference(input_path, mask_path, output_path, ckpt_path, n_warmup=10, r_
     
     # load MatAnyone-E model
     matanyone_e = get_matanyone_e_model(ckpt_path, device)
+    fuse_encoders(matanyone_e)
     if compile:
         compile_speed_up(matanyone_e)
 

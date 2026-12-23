@@ -30,7 +30,10 @@ class MaskUpsampleBlock(nn.Module):
 
     def forward(self, in_g: torch.Tensor, skip_f: torch.Tensor) -> torch.Tensor:
         g = upsample_groups(in_g, ratio=self.scale_factor)
-        g = self.distributor(skip_f, g)
+        if g.dtype != skip_f.dtype and not torch.is_grad_enabled():
+            g = torch.add(skip_f.unsqueeze(1), g, out=torch.empty_like(g, dtype=skip_f.dtype))
+        else:
+            g = self.distributor(skip_f, g)
         g = self.out_conv(g)
         return g
     
