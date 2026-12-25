@@ -142,6 +142,8 @@ def main(input_path, mask_path, output_path, ckpt_path, n_warmup=10, r_erode=10,
             if ti <= n_warmup:
                 output_prob = processor.step(image, first_frame_pred=True)  # reinit as the first frame for prediction
             else:
+                if ti == n_warmup + 51 and device.type == 'cuda':
+                    torch.cuda.reset_peak_memory_stats()  # GPU memory: peak over the frames of the speed median
                 sync(); t0 = time.perf_counter()
                 output_prob = processor.step(image)
                 sync(); step_ms.append((time.perf_counter() - t0) * 1000)
@@ -170,6 +172,8 @@ def main(input_path, mask_path, output_path, ckpt_path, n_warmup=10, r_erode=10,
   
     if len(step_ms) > 50:
         ms = float(np.median(step_ms[50:]))
+        if device.type == 'cuda':
+            print(f'GPU memory: {torch.cuda.max_memory_allocated() / 2**30:.2f} GB peak (same frames as the speed)')
         print(f'model: {ms:.1f} ms/frame = {1000 / ms:.1f} FPS (median of {len(step_ms) - 50} frames)')
 
         

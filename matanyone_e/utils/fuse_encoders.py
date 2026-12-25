@@ -26,6 +26,9 @@ class FusedConv(nn.Module):
             x = x.to(torch.get_autocast_dtype('cuda'))        # it does not know the fused calls below
         half = x.dtype == torch.float16 and self.weight_h.dtype == torch.float16   # (model.float() would turn the copies into FP32)
         w, b = (self.weight_h, self.bias_h) if half else (self.weight, self.bias)
+        if half and x.shape[1] == 3:                          # RGB stem: give cuDNN 4 channels, channels_last (a zero
+            x = F.pad(x, (0, 0, 0, 0, 0, 1)).contiguous(memory_format=torch.channels_last)  # channel, zero weights)
+            w = F.pad(w, (0, 0, 0, 0, 0, 1)).contiguous(memory_format=torch.channels_last)  # it would pad them itself
         if relu and half and torch.backends.cudnn.is_acceptable(x):
             if skip is None:
                 return torch.cudnn_convolution_relu(x, w, b, *self.args)
@@ -46,6 +49,11 @@ class FusedBlock(nn.Module):
             pairs.append((block.conv3, block.bn3))
         self.convs = nn.ModuleList(FusedConv(conv, bn) for conv, bn in pairs)
         self.downsample = FusedConv(*block.downsample) if block.downsample is not None else None
+        if self.downsample is not None:   # its bias moves into the last convolution, where cuDNN adds it:
+            last, ds = self.convs[-1], self.downsample   # one full pass over the skip tensor less
+            last.bias += ds.bias
+            last.bias_h = last.bias.half()
+            ds.bias = ds.bias_h = None
 
     def forward(self, x):
         skip = x if self.downsample is None else self.downsample(x, relu=False)

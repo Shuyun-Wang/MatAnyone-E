@@ -88,8 +88,7 @@ class MatAnyoneE(nn.Module,
     def encode_image(self, image: torch.Tensor, seq_length=None, last_feats=None) -> (Iterable[torch.Tensor], torch.Tensor): # type: ignore
         self.pixel_mean = self.pixel_mean.to(device)
         self.pixel_std = self.pixel_std.to(device)
-        image = (image - self.pixel_mean) / self.pixel_std
-        ms_image_feat = self.pixel_encoder(image, seq_length) # f16, f8, f4, f2, f1
+        ms_image_feat = self.pixel_encoder(image, seq_length, norm=(self.pixel_mean, self.pixel_std)) # f16, f8, f4, f2, f1
         return ms_image_feat, self.pix_feat_proj(ms_image_feat[0])
 
     def encode_mask(
@@ -101,8 +100,8 @@ class MatAnyoneE(nn.Module,
             *,
             deep_update: bool = True,
             chunk_size: int = -1,
-            need_weights: bool = False) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-        image = (image - self.pixel_mean) / self.pixel_std
+            need_weights: bool = False,
+            need_summaries: bool = True) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         others = self._get_others(masks)
         mask_value, new_sensory = self.mask_encoder(image,
                                                     ms_features,
@@ -110,7 +109,10 @@ class MatAnyoneE(nn.Module,
                                                     masks,
                                                     others,
                                                     deep_update=deep_update,
-                                                    chunk_size=chunk_size)
+                                                    chunk_size=chunk_size,
+                                                    norm=(self.pixel_mean, self.pixel_std))
+        if not need_summaries:  # only the mask value is wanted (non-memory frames)
+            return mask_value, new_sensory, None, None
         object_summaries, object_logits = self.object_summarizer(masks, mask_value, need_weights)
         return mask_value, new_sensory, object_summaries, object_logits
 

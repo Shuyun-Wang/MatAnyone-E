@@ -46,6 +46,10 @@ class DecoderFeatureProcessor(nn.Module):
         ])
 
     def forward(self, multi_scale_features: Iterable[torch.Tensor]) -> List[torch.Tensor]:
+        if torch.compiler.is_compiling():
+            convs = [getattr(f, 'conv', f) for f in self.transforms]  # fuse_encoders wraps them in Conv1x1
+            return [(x.permute(0, 2, 3, 1) @ f.weight.flatten(1).t()).permute(0, 3, 1, 2) + f.bias.view(-1, 1, 1).to(x.dtype)
+                    for x, f in zip(multi_scale_features, convs)]
         outputs = [func(x) for x, func in zip(multi_scale_features, self.transforms)]
         return outputs
 
@@ -80,7 +84,8 @@ class SensoryUpdater_fullscale(nn.Module):
         g = self.g16_conv(g[0]) + self.g8_conv(downsample_groups(g[1], ratio=1/2)) + \
             self.g4_conv(downsample_groups(g[2], ratio=1/4)) + \
             self.g2_conv(downsample_groups(g[3], ratio=1/8)) + \
-            self.g1_conv(downsample_groups(g[4], ratio=1/16))
+            self.g1_conv(torch.cat([downsample_groups(x, ratio=1/16) for x in g[4]], 2) if isinstance(g[4], list)
+                         else downsample_groups(g[4], ratio=1/16))
 
         with safe_autocast(enabled=False):
             g = g.float()

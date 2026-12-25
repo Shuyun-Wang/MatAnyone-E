@@ -14,7 +14,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from matanyone_e.model.group_modules import MainToGroupDistributor, GroupFeatureFusionBlock, GConv2d
+from matanyone_e.model.group_modules import MainToGroupDistributor, GroupFeatureFusionBlock, GConv2d, upsample_groups
 from matanyone_e.model.utils import resnet
 from matanyone_e.model.modules import SensoryDeepUpdater, SensoryUpdater_fullscale, DecoderFeatureProcessor, MaskUpsampleBlock
 from matanyone_e.utils.device import safe_autocast
@@ -74,7 +74,9 @@ class PixelEncoder(nn.Module):
         else:
             raise NotImplementedError
 
-    def forward(self, x: torch.Tensor, seq_length=None) -> (torch.Tensor, torch.Tensor, torch.Tensor):
+    def forward(self, x: torch.Tensor, seq_length=None, norm=None) -> (torch.Tensor, torch.Tensor, torch.Tensor):
+        if norm is not None:  # (image - mean) / std
+            x = (x - norm[0]) / norm[1]
         f1 = x
         x = self.conv1(x)
         x = self.bn1(x)
@@ -163,7 +165,10 @@ class MaskEncoder(nn.Module):
                 others: torch.Tensor,
                 *,
                 deep_update: bool = True,
-                chunk_size: int = -1) -> (torch.Tensor, torch.Tensor):
+                chunk_size: int = -1,
+                norm=None) -> (torch.Tensor, torch.Tensor):
+        if norm is not None:  # (image - mean) / std
+            image = (image - norm[0]) / norm[1]
         # ms_features are from the key encoder
         # we only use the first one (lowest resolution), following XMem
         if self.single_object:
@@ -282,6 +287,18 @@ class DWConv(nn.Module):
         return self.pw(self.dw(g))
 
 
+def small_conv(conv: nn.Conv2d, x: torch.Tensor) -> torch.Tensor:
+    if not torch.compiler.is_compiling() or conv.groups != 1:
+        return conv(x)
+    dtype = torch.get_autocast_dtype('cuda') if torch.is_autocast_enabled('cuda') else x.dtype
+    kh, kw = conv.kernel_size
+    H, W = x.shape[-2:]
+    xp = F.pad(x.float(), (conv.padding[1],) * 2 + (conv.padding[0],) * 2)
+    w = conv.weight.float()
+    out = sum(xp[:, None, :, i:i + H, j:j + W] * w[None, :, :, i, j, None, None] for i in range(kh) for j in range(kw))
+    return (out.sum(2) + conv.bias.float().view(1, -1, 1, 1)).to(dtype)
+
+
 class MaskDecoder(nn.Module):
     def __init__(self, model_cfg: DictConfig):
         super().__init__()
@@ -313,6 +330,16 @@ class MaskDecoder(nn.Module):
         self.pred_seg = nn.Conv2d(up_dims[-1], 1, kernel_size=3, padding=1)
         self.pred_mat = nn.Conv2d(up_dims[-1], 1, kernel_size=3, padding=1)
 
+    def _up_2_1_linear(self, p2: torch.Tensor, image: torch.Tensor) -> torch.Tensor:
+        res, proj = self.up_2_1.out_conv, self.decoder_feat_proc.transforms[3]
+        out = res.conv2(F.relu(res.conv1(F.relu(upsample_groups(p2) + small_conv(proj, image).unsqueeze(1)))))
+        w = res.downsample.weight.float().flatten(1)
+        wp = (w[:, :, None] * proj.weight.float().flatten(1)).sum(1)  # W P in FP32 (an autocast matmul would be FP16)
+        bp = (w * proj.bias.float()).sum(1) + res.downsample.bias.float()
+        skip = (image.float()[:, None] * wp[None, :, :, None, None]).sum(2) + bp.view(1, -1, 1, 1)
+        low = F.conv2d(p2.flatten(0, 1), res.downsample.weight).view(*p2.shape[:2], -1, *p2.shape[-2:])
+        return (out + upsample_groups(low) + skip.unsqueeze(1)).to(out.dtype)
+
     def forward(self,
                 ms_image_feat: Iterable[torch.Tensor],
                 memory_readout: torch.Tensor,
@@ -325,7 +352,8 @@ class MaskDecoder(nn.Module):
                 sigmoid_residual=False) -> (torch.Tensor, torch.Tensor):
 
         batch_size, num_objects = memory_readout.shape[:2]
-        f8, f4, f2, f1 = self.decoder_feat_proc(ms_image_feat[1:])
+        f8, f4, f2 = self.decoder_feat_proc(ms_image_feat[1:4])
+        f1 = small_conv(self.decoder_feat_proc.transforms[3], ms_image_feat[4])
         if chunk_size < 1 or chunk_size >= num_objects:
             chunk_size = num_objects
             fast_path = True
@@ -349,7 +377,7 @@ class MaskDecoder(nn.Module):
             p8 = self.up_16_8(p16, f8)
             p4 = self.up_8_4(p8, f4)
             p2 = self.up_4_2(p4, f2)
-            p1 = self.up_2_1(p2, f1)
+            p1 = self._up_2_1_linear(p2, ms_image_feat[4]) if torch.compiler.is_compiling() else self.up_2_1(p2, f1)
             with safe_autocast(enabled=False):
                 if seg_pass:
                     if last_mask is not None:
@@ -361,16 +389,17 @@ class MaskDecoder(nn.Module):
                         logits = self.pred_seg(F.relu(p1.flatten(start_dim=0, end_dim=1).float()))
                 else:
                     if last_mask is not None:
-                        res = self.pred_mat(F.relu(p1.flatten(start_dim=0, end_dim=1).float()))
+                        res = small_conv(self.pred_mat, F.relu(p1.flatten(start_dim=0, end_dim=1).float()))
                         if sigmoid_residual:
                             res = (torch.sigmoid(res) - 0.5) * 2  # regularization: (-1, 1) change on last mask
                         logits = last_mask + res
                     else:
-                        logits = self.pred_mat(F.relu(p1.flatten(start_dim=0, end_dim=1).float()))
+                        logits = small_conv(self.pred_mat, F.relu(p1.flatten(start_dim=0, end_dim=1).float()))
             ## SensoryUpdater_fullscale
             if update_sensory:
-                p1 = torch.cat(
-                    [p1, logits.view(batch_size, actual_chunk_size, 1, *logits.shape[-2:])], 2)
+                p1 = [p1, logits.view(batch_size, actual_chunk_size, 1, *logits.shape[-2:])]
+                if not torch.compiler.is_compiling():  # compiled: pooled one by one (= pooling the concatenation)
+                    p1 = torch.cat(p1, 2)
                 if fast_path:
                     new_sensory = self.sensory_update([p16, p8, p4, p2, p1], sensory)
                 else:
