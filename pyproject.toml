@@ -61,9 +61,6 @@ matanyone_e = "matanyone_e.cli:app"
 [tool.hatch.build.targets.wheel]
 packages = ["matanyone_e"]
 
-[tool.hatch.build.targets.wheel.force-include]
-"matanyone_e/config" = "matanyone_e/config"
-
 [tool.hatch.build.targets.sdist]
 include = [
   "matanyone_e/",
