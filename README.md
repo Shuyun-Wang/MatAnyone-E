@@ -41,7 +41,8 @@
 </div>
 
 ## 📮 Update
-- [2026.12] TensorRT-optimized MatAnyone-E achieves 71.7 FPS at 1080p on a single RTX 3080. Thanks, Jonathan! See [MatAnyone-E-Fast](https://github.com/jonadshead/MatAnyone-E-Fast).
+- [2026.12] We further accelerated inference with engineering optimizations. Pull the latest code to try it out!
+- [2026.12] TensorRT-optimized MatAnyone-E achieves 71.7 FPS at 1080p on an RTX 3080. Thanks, Jonathan! See [MatAnyone-E-Fast](https://github.com/jonadshead/MatAnyone-E-Fast).
 - [2026.12] 🎉 MatAnyone-E is accepted by ICLR 2027. 
 - [2026.12] Launched the Hugging Face demo.
 - [2026.12] Released the inference code and checkpoints.
