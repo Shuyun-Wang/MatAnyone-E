@@ -31,9 +31,9 @@
     <img src="https://visitor-badge.laobi.icu/badge?page_id=Shuyun-Wang.MatAnyone-E&left_text=Visitors&left_color=%23555555&right_color=%233977dd">
 </h4>
 
-<img width="100%" src="assets/teaser.webp" alt="4K speed race: MatAnyone 2 at 2.4 FPS vs MatAnyone-E at 33.9 FPS on one H200">
+<img width="100%" src="assets/teaser.webp" alt="4K speed race: MatAnyone 2 at 2.4 FPS vs MatAnyone-E at 52.6 FPS on one H200">
 
-<strong>MatAnyone-E</strong> achieves a <strong>14.1×</strong> speedup and a <strong>25.1×</strong> reduction in peak GPU memory usage over MatAnyone 2 at 4K. It can matte <strong>native 4K</strong> video at <strong>33.9 FPS</strong> on a single H200 GPU using only <strong>3.2 GB</strong> of GPU memory, while preserving fine details.
+<strong>MatAnyone-E</strong> achieves a <strong>21.9×</strong> speedup and a <strong>30.3×</strong> reduction in peak GPU memory usage over MatAnyone 2 at 4K. It can matte <strong>native 4K</strong> video at <strong>52.6 FPS</strong> on a single H200 GPU using only <strong>2.63 GB</strong> of GPU memory, while preserving fine details.
 
 :movie_camera: More results on the <a href="https://shuyun-wang.github.io/projects/MatAnyone-E/" target="_blank">project page</a>.
 
@@ -56,9 +56,10 @@
 ## 🔎 Overview
 ![overview](assets/overview.jpg)
 
-MatAnyone-E builds upon MatAnyone 2 and improves efficiency through two key designs:
+MatAnyone-E builds upon MatAnyone 2 and improves efficiency through three key designs:
 - **Sparse Memory Propagation.** A low-resolution matching pass identifies uncertain query locations (*query pruning*) and their relevant memory locations (*memory pruning*). High-resolution matching is then performed only between the selected queries and retained memory locations.
 - **Lightweight decoder.** Designed based on stage-wise latency profiling and trained through feature distillation from the original decoder.
+- **Agentic Execution Optimization.** A coding agent finds, implements, and tests faster ways to execute the model on the GPU, such as operator fusion and layout optimization, and we select the changes to adopt.
 
 ## 🔧 Installation
 
@@ -133,12 +134,12 @@ Inference speed (FPS) and peak GPU memory usage on a single NVIDIA H200 NVL GPU.
 
 | Resolution | MatAnyone 2 (FPS) | **MatAnyone-E (FPS)** | MatAnyone 2 (GB) | **MatAnyone-E (GB)** |
 |:--|--:|--:|--:|--:|
-| 1024×1024 | 51.9 | **131.2** | 1.64 | **0.52** |
-| 1920×1080 | 23.3 | **97.2** | 5.50 | **1.09** |
-| 2560×1440 | 10.1 | **62.2** | 16.23 | **1.74** |
-| 3840×2160 | 2.4 | **33.9** | 79.69 | **3.18** |
+| 1024×1024 | 51.9 | **172.0** | 1.64 | **0.48** |
+| 1920×1080 | 23.3 | **134.0** | 5.50 | **0.79** |
+| 2560×1440 | 10.1 | **94.0** | 16.23 | **1.33** |
+| 3840×2160 | 2.4 | **52.6** | 79.69 | **2.63** |
 
-MatAnyone-E achieves **97.2 FPS at 1080p** and **33.9 FPS at native 4K** on a single H200 GPU.
+MatAnyone-E achieves **134.0 FPS at 1080p** and **52.6 FPS at native 4K** on a single H200 GPU.
 
 ## 📑 Citation
 If you find our repo useful for your research, please consider citing our paper:
